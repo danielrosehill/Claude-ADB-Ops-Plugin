@@ -5,7 +5,13 @@ description: Capture a screenshot from the connected Android device via ADB and 
 
 # adb-ops: take-screenshot
 
-Capture and pull a screenshot.
+Capture and pull a screenshot as a local PNG file.
+
+This is for a file to keep or send. To read the screen in order to act on it (find a button, check
+a result), use a [mobile-mcp](https://github.com/mobile-next/mobile-mcp) server if one is connected:
+`mobile_list_elements_on_screen` gives element text and coordinates, and is cheaper and more reliable
+than reading a picture. Its own screenshots (`mobile_save_screenshot`) are saved on the host running the
+MCP server, not here, so use this skill when you need the file locally.
 
 ## Procedure
 
