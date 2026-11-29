@@ -47,6 +47,11 @@ claude plugins install adb-ops@danielrosehill
 
 Ask Claude to run the `onboard` skill. Have the phone connected and unlocked.
 
+## Complementary plugins
+
+- [`digital-evidence`](https://github.com/danielrosehill/Claude-Digital-Evidence-Plugin): General-purpose digital-evidence processing: capture (web pages, Android devices over ADB), hash, OpenTimestamps,…
+- [`tasker-adb`](https://github.com/danielrosehill/Claude-Tasker-ADB-Plugin): Tasker on Android over ADB: build profiles via its editor
+
 ## License
 
 MIT
