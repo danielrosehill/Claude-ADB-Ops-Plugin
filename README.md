@@ -26,6 +26,7 @@ All user state lives under the `$CLAUDE_USER_DATA/adb-ops/` convention (fallback
 | `bloatware-log` | Browse the bloatware operation history |
 | `pull-folder` | Ad-hoc `adb pull` for paths not in mappings |
 | `push-folder` | Local-to-device transfer (mapping-driven or ad-hoc) |
+| `usb-adb` | Connect over a USB cable: USB debugging, authorising the key, udev, and handing over to a fixed Wi-Fi port (`tcpip 5555`); why wireless debugging switches itself off |
 | `wireless-adb` | Pair over Wi-Fi (wireless debugging) and keep a host reconnecting automatically (systemd user units) |
 | `pair-qr` | Show a QR code as text for the phone to scan, then pair and connect over Wi-Fi |
 
