@@ -24,6 +24,8 @@ All user state lives under the `$CLAUDE_USER_DATA/adb-ops/` convention (fallback
 | `import-media` | Pull media from the phone using saved mappings (incremental or full) |
 | `remove-bloatware` | Disable or uninstall packages safely, logged to the workspace |
 | `free-space` | Scan what fills the phone (apps, caches, app files under /sdcard/Android, folders, large files), suggest deletions, delete what you pick in a feedback form; standing rules make a rerun one confirmation |
+| `app-audit` | Export every installed app (version, installer, last used, size, special access) and pick unused apps to uninstall in a form; answers remembered |
+| `security-posture` | Check encryption, patch age, theft protection, remote lock, Find Hub, Cerberus/Lock Screen Protector, timeouts, powerful app access; choose fixes in a form; accepted risks remembered |
 | `bloatware-log` | Browse the bloatware operation history |
 | `pull-folder` | Ad-hoc `adb pull` for paths not in mappings |
 | `push-folder` | Local-to-device transfer (mapping-driven or ad-hoc) |

@@ -1,7 +1,7 @@
 {
   "name": "adb-ops",
-  "description": "ADB (Android Debug Bridge) operations for Claude Code \u2014 onboard a phone, map folders to local paths, import media, capture screenshots, free up storage, and manage bloatware with a persistent log.",
-  "version": "1.9.0",
+  "description": "ADB (Android Debug Bridge) operations for Claude Code \u2014 onboard a phone, map folders to local paths, import media, capture screenshots, free up storage, audit apps and security posture, and manage bloatware with a persistent log.",
+  "version": "1.10.0",
   "author": {
     "name": "Daniel Rosehill",
     "email": "public@danielrosehill.com",
