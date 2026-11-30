@@ -1,6 +1,6 @@
 # adb-ops workspace conventions
 
-All skills in this plugin read/write user state from a single workspace directory. The workspace resolves as `$CLAUDE_USER_DATA/adb-ops/` if `CLAUDE_USER_DATA` is set; otherwise `$XDG_DATA_HOME/claude-plugins/adb-ops/` if `XDG_DATA_HOME` is set; otherwise `~/.local/share/claude-plugins/adb-ops/`. Create the directory if it doesn't exist. See the canonical convention in the `rudder:plugin-data-storage` skill.
+All skills in this plugin read/write user state from a single workspace directory. The workspace resolves as `$ADB_OPS_DATA_DIR` if set; else `$CLAUDE_USER_DATA/adb-ops/` if `CLAUDE_USER_DATA` is set; else `<PLUGIN_DATA_ROOT>/adb-ops/` when `${XDG_CONFIG_HOME:-~/.config}/plugin-data.env` sets `PLUGIN_DATA_PATTERN=overlay` (or `custom`) and `PLUGIN_DATA_ROOT` (an `ADB_OPS_DATA_DIR=` line there wins); otherwise `$XDG_DATA_HOME/claude-plugins/adb-ops/` if `XDG_DATA_HOME` is set; otherwise `~/.local/share/claude-plugins/adb-ops/`. Create the directory if it doesn't exist. See the canonical convention in the `rudder:plugin-data-storage` skill.
 
 Shell form:
 
@@ -16,6 +16,8 @@ Referred to below as `<workspace>/`.
 ├── profile.yaml          # phone model, Android version, rooted status, notes
 ├── mappings.yaml         # phone path -> local path mappings, with labels + use cases
 ├── bloatware-log.jsonl   # append-only log of package removals/restorations
+├── free-space/rules.json # standing remove/keep decisions for skill free-space
+├── free-space/runs.jsonl # one line per free-space run
 └── devices/<serial>/     # per-device overrides (optional)
 ```
 

@@ -8,6 +8,36 @@ description: Free up storage on an Android phone over ADB - scan what is using t
 Find what is filling the phone, suggest deletions, delete only what the user picks.
 Nothing is deleted before the user has answered.
 
+## Quick rerun (standing rules)
+
+Every decision worth repeating is a rule in `<workspace>/free-space/rules.json`; every run is a
+line in `<workspace>/free-space/runs.jsonl` (`<workspace>`: `scripts/workspace.py`, which follows
+`skills/_shared/workspace.md`). When the user says "free up space again" / "rerun free-space":
+
+```bash
+OUT=$(mktemp -d); D=<skill-dir>/scripts
+uv run --no-project python -I $D/storage-scan.py "$OUT" --serial "$S"          # prints rule_matches, rule_bytes
+uv run --no-project python -I $D/free-space-apply.py "$OUT" --serial "$S" --rules --dry-run
+```
+
+Show the dry-run list and total in one message, get one yes, then run the same command without
+`--dry-run`. Open the form (step 3) only if the user wants to look at what's new; items the
+rules cover are tagged "standing rule", `keep` matches are left out.
+
+rules.json:
+
+```json
+{"remove": [{"match": "path:Android/data/org.telegram.messenger/files/Telegram/Telegram Video*",
+             "reason": "Telegram re-downloads on open", "added": "2026-12-01"}],
+ "keep":   [{"match": "path:Content/*", "reason": "my own media"}]}
+```
+
+`match` is an fnmatch glob on the item id with `/storage/emulated/0/` stripped: `path:<rel>`,
+`file:<rel>`, `app:<package>`, `cache:all`. After a form round, add a rule for each Remove/Keep
+that will recur (re-downloadable media, caches, folders the user always keeps); one-offs (an old
+model, a single video) stay out. Tell the user which rules you added. Settings changed in an app
+to stop the growth go in the run's `notes`.
+
 ## 1. Connect
 
 `adb devices` must show the phone as `device`. If not, use skill `wireless-adb` or `usb-adb`.
@@ -73,10 +103,14 @@ which to remove.
 ## 4. Act on Remove only
 
 ```bash
-feedback-panel result <session> --json    # by_choice.remove[] rows carry meta._remove
+uv run --no-project python -I <skill-dir>/scripts/free-space-apply.py "$OUT" --serial "$S" --feedback <session> [--dry-run]
+# or --ids <id> ... for items agreed in chat
 ```
 
-- Run each item's `meta._remove` with `adb -s $S shell '<cmd>'`. Batch `rm` calls; quote paths.
+It runs each chosen item's `meta._remove`, writes the form outcomes, and logs the run (free space
+before/after, every item) to `runs.jsonl`. If you run adb yourself in a shell loop, give it
+`</dev/null`: `adb shell` reads stdin and a `while read` loop stops after the first item.
+
 - Apps: `pm uninstall --user 0 <pkg>`, and append a line to `<workspace>/bloatware-log.jsonl` as
   skill `remove-bloatware` describes (see `skills/_shared/workspace.md`).
 - **Never** remove `DCIM`, `Pictures` or other personal media, `Documents`, or a whole
@@ -84,11 +118,20 @@ feedback-panel result <session> --json    # by_choice.remove[] rows carry meta._
   detail says "excluding the subfolders listed separately" only deletes the files directly in it.
 - Items answered Ask me: explain what each is and ask again in chat.
 - Notes on items are instructions; follow them.
-- Write an outcome per item: `feedback-panel outcome <session> <id> done|failed|skipped "..."`.
 
 ## 5. Report
 
 Re-read `dumpsys diskstats | grep Data-Free` and report free space before and after, and the
 biggest wins. Some apps (Telegram, podcast players) re-download content automatically: tell the
 user which setting to change in the app if that's the cause (e.g. Telegram > Settings > Data and
-Storage > Storage Usage > keep media; auto-download). Close the form with `feedback done <session>`.
+Storage > Storage Usage > keep media; auto-download). Close the form with `feedback done <session>`, then update
+`rules.json` (see Quick rerun).
+
+Telegram (tested 2026-12-01, Telegram for Android, via mobile-mcp): Settings > Data and Storage >
+Automatic media download has three switches, "When using mobile data", "When connected to Wi-Fi"
+and "When roaming"; each shows "Disabled" once off. Media under
+`Android/data/org.telegram.messenger/files/Telegram/` is safe to delete: chats keep a placeholder
+and re-download on tap.
+
+After `pm trim-caches`, diskstats' "App Cache Size" can keep reporting the old total for a while
+(4.9 GB before and after, 2026-12-01): judge it by `Data-Free`, not that figure.
