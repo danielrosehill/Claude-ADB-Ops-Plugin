@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """Scan an Android device's storage over adb and write a report plus a feedback form.
 
-Usage: storage-scan.py OUTDIR [--serial SERIAL] [--min-mb 100]
+Usage: storage-scan.py OUTDIR [--serial SERIAL] [--min-mb 100] [--rules FILE | --no-rules]
 
 Writes to OUTDIR:
   report.json       overview, apps, folders, large files (the full picture, for Claude)
   items.json        feedback-panel items (remove-keep-ask), one item per deletable thing
   suggestions.json  feedback-panel --suggest file: heuristic recommendations with reasons
 
+Standing rules (default <workspace>/free-space/rules.json) turn past decisions into this run's
+answers: items matching a "remove" rule get meta._rule and a Remove suggestion (free-space-apply.py
+--rules deletes exactly those); items matching a "keep" rule are left out of the form.
+
 Stdlib only. Read-only on the device: it never deletes anything.
 """
 import argparse
+import fnmatch
 import json
 import re
 import shlex
@@ -19,6 +24,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from workspace import workspace  # noqa: E402
+
 ROOT = "/storage/emulated/0"  # /sdcard is a symlink; find does not follow it
 CACHE_RE = re.compile(r"(^|/)(\.?cache|caches|blob_cache|thumbnails|\.thumbnails|tmp|temp)(/|$)", re.I)
 STALE_DAYS = 90
@@ -26,7 +34,7 @@ STALE_DAYS = 90
 
 def adb(serial, cmd, check=False):
     args = ["adb"] + (["-s", serial] if serial else []) + ["shell", cmd]
-    r = subprocess.run(args, capture_output=True, text=True, errors="replace")
+    r = subprocess.run(args, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL)
     if check and r.returncode != 0:
         sys.exit(f"adb failed: {cmd}\n{r.stderr}")
     return r.stdout
@@ -86,6 +94,8 @@ def main():
     ap.add_argument("outdir")
     ap.add_argument("--serial")
     ap.add_argument("--min-mb", type=int, default=100, help="smallest folder/file/app to list")
+    ap.add_argument("--rules", help="standing rules file (default <workspace>/free-space/rules.json)")
+    ap.add_argument("--no-rules", action="store_true")
     a = ap.parse_args()
     s, min_b = a.serial, a.min_mb * 1024 * 1024
     out = Path(a.outdir)
@@ -239,6 +249,28 @@ def main():
         groups.append({"name": "Apps (uninstall)", "description": "Uninstalling removes the app and all its data.",
                        "items": app_rows})
 
+    # ---------- standing rules ----------
+    rules_path = None if a.no_rules else Path(a.rules or workspace() / "free-space" / "rules.json")
+    rules = json.loads(rules_path.read_text()) if rules_path and rules_path.is_file() else {}
+    def key(iid):  # rule match key: id with the storage root stripped, e.g. path:Android/data/x
+        return iid.replace(ROOT + "/", "")
+    matched = []
+    for g in groups:
+        kept = []
+        for it in g["items"]:
+            k = key(it["id"])
+            if any(fnmatch.fnmatchcase(k, r["match"]) for r in rules.get("keep", [])):
+                continue
+            rule = next((r for r in rules.get("remove", []) if fnmatch.fnmatchcase(k, r["match"])), None)
+            if rule:
+                it["meta"]["_rule"] = rule["match"]
+                it.setdefault("tags", []).append("standing rule")
+                sugg[it["id"]] = f"standing rule since {rule.get('added', '?')}: {rule.get('reason', '')}".strip()
+                matched.append({"id": it["id"], "bytes": it.get("size_bytes", 0), "rule": rule["match"]})
+            kept.append(it)
+        g["items"] = kept
+    groups = [g for g in groups if g["items"]]
+
     free = data.get("free", 0)
     total = data.get("total", 0)
     items = {"title": f"Free up space on {model}",
@@ -250,7 +282,9 @@ def main():
 
     n = sum(len(g["items"]) for g in groups)
     print(json.dumps({"model": model, "free": human(free), "total": human(total), "items": n,
-                      "suggested": len(sugg), "outdir": str(out)}))
+                      "suggested": len(sugg), "rules": str(rules_path) if rules else None,
+                      "rule_matches": len(matched), "rule_bytes": human(sum(m["bytes"] for m in matched)),
+                      "outdir": str(out)}))
 
 
 if __name__ == "__main__":
